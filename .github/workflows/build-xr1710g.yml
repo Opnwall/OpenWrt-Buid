@@ -316,6 +316,7 @@ jobs:
       - name: Format release notes using the BE6500 layout
         run: python3 ci/notes.py /tmp/release-notes.txt
 
+      # 长时间编译期间 main 可能更新，发布前需确认本机型构建输入未变。
       - name: Verify build inputs and resolve release target
         id: release_target
         env:
