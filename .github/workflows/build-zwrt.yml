@@ -274,10 +274,16 @@ jobs:
       - name: Format release notes using the BE6500 layout
         run: python3 ci/notes.py /tmp/release-notes.md
 
+      - name: Verify build inputs and resolve release target
+        id: release_target
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash ci/release-target.sh ZWRT-Build zwrt /tmp/release-notes.md
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          target_commitish: ${{ github.sha }}
+          target_commitish: ${{ steps.release_target.outputs.target }}
           tag_name: ${{ steps.meta.outputs.tag }}
           name: "ZWRT 6设备固件 ${{ steps.meta.outputs.date }} (${{ steps.meta.outputs.sha }})"
           body_path: /tmp/release-notes.md

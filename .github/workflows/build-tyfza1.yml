@@ -154,12 +154,18 @@ jobs:
         run: python3 scripts/generate_release_notes.py firmware /tmp/release-notes.txt
       - name: Format release notes using the BE6500 layout
         run: python3 ci/notes.py /tmp/release-notes.txt
+      - name: Verify build inputs and resolve release target
+        id: release_target
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash ci/release-target.sh Tyfza1-Build tyfza1 /tmp/release-notes.txt
+
       - name: Publish both models
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="tyfza1-$(TZ=Asia/Shanghai date +%Y%m%d)-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          gh release create "$tag" firmware/*.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "TYFZA1 双版本 $(TZ=Asia/Shanghai date +%F) #${GITHUB_RUN_NUMBER}" --notes-file /tmp/release-notes.txt
+          gh release create "$tag" firmware/*.zip --repo "$GITHUB_REPOSITORY" --target "${{ steps.release_target.outputs.target }}" --title "TYFZA1 双版本 $(TZ=Asia/Shanghai date +%F) #${GITHUB_RUN_NUMBER}" --notes-file /tmp/release-notes.txt
 
       - name: Keep the latest three published tyfza1 versions
         env:
