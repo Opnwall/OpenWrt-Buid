@@ -4,11 +4,11 @@
 
 | 工作流 | 机型或版本 | 发布标签前缀 | 项目目录 |
 | --- | --- | --- | --- |
-| [Gemtek XG2010G](https://github.com/Opnwall/OpenWrt-Buid/actions/workflows/build-xg2010g.yml) | XG2010G | `gemtek-xg2010g-` | [配置](projects/Gemtek-Build) |
-| [ZWRT](https://github.com/Opnwall/OpenWrt-Buid/actions/workflows/build-zwrt.yml) | SG350H、F7005MV3、G7615AV5、G7715V5、G7615V1、HX5-FM1Pro | `zwrt-` | [配置](projects/ZWRT-Build) |
 | [TYFZA1](https://github.com/Opnwall/OpenWrt-Buid/actions/workflows/build-tyfza1.yml) | 4GE、2.5G | `tyfza1-` | [配置](projects/Tyfza1-Build) |
-| [GL-BE6500](https://github.com/Opnwall/OpenWrt-Buid/actions/workflows/build-be6500.yml) | GL-BE6500 | `be6500-` | [配置](projects/BE6500-Build) |
+| [ZWRT](https://github.com/Opnwall/OpenWrt-Buid/actions/workflows/build-zwrt.yml) | SG350H、F7005MV3、G7615AV5、G7715V5、G7615V1、HX5-FM1Pro | `zwrt-` | [配置](projects/ZWRT-Build) |
 | [AN7581](https://github.com/Opnwall/OpenWrt-Buid/actions/workflows/build-an7581.yml) | HG5382A、HG5582A、HG5585F CT、XG-040G-MD UBI、ZN515XG-D | `an7581-` | [配置](projects/AN7581-Build) |
+| [GL-BE6500](https://github.com/Opnwall/OpenWrt-Buid/actions/workflows/build-be6500.yml) | GL-BE6500 | `be6500-` | [配置](projects/BE6500-Build) |
+| [Gemtek XG2010G](https://github.com/Opnwall/OpenWrt-Buid/actions/workflows/build-xg2010g.yml) | XG2010G | `gemtek-xg2010g-` | [配置](projects/Gemtek-Build) |
 | [Gemtek XR1710G](https://github.com/Opnwall/OpenWrt-Buid/actions/workflows/build-xr1710g.yml) | XR1710G | `gemtek-xr1710g-` | [配置](projects/Gemtek-Build) |
 
 ## 下载与版本保留
