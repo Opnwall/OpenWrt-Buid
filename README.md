@@ -2,14 +2,14 @@
 
 五套固件工程独立维护，六个编译入口每天北京时间 00:00 触发（UTC 16:00）。GitHub Actions 繁忙时，实际开工时间可能延后。可以点击下表中的工作流手动运行，也可以在 main 更新对应配置后自动编译。
 
-| 工作流 | 机型 | 标签前缀 | 项目 |
+| 工作流 | 机型 | 标签前缀 |  项目 |
 | --- | --- | --- | --- |
-| [TYFZA1](https://github.com/Opnwall/OpenWrt-Buid/actions/workflows/build-tyfza1.yml) | 4GE、2.5G | `tyfza1-` | [配置](projects/Tyfza1-Build) |
-| [ZWRT](https://github.com/Opnwall/OpenWrt-Buid/actions/workflows/build-zwrt.yml) | SG350H、F7005MV3、G7615AV5、G7715V5、G7615V1、HX5-FM1Pro | `zwrt-` | [配置](projects/ZWRT-Build) |
-| [AN7581](https://github.com/Opnwall/OpenWrt-Buid/actions/workflows/build-an7581.yml) | HG5382A、HG5582A、HG5585F CT、XG-040G-MD UBI、ZN515XG-D | `an7581-` | [配置](projects/AN7581-Build) |
-| [GL-BE6500](https://github.com/Opnwall/OpenWrt-Buid/actions/workflows/build-be6500.yml) | GL-BE6500 | `be6500-` | [配置](projects/BE6500-Build) |
-| [Gemtek XG2010G](https://github.com/Opnwall/OpenWrt-Buid/actions/workflows/build-xg2010g.yml) | XG2010G | `gemtek-xg2010g-` | [配置](projects/Gemtek-Build) |
-| [Gemtek XR1710G](https://github.com/Opnwall/OpenWrt-Buid/actions/workflows/build-xr1710g.yml) | XR1710G | `gemtek-xr1710g-` | [配置](projects/Gemtek-Build) |
+| [TYFZA1](https://github.com/Opnwall/OpenWrt-Buid/actions/workflows/build-tyfza1.yml) | 4GE、2.5G | `tyfza1-` | [配置](projects/Tyfza1-Build)  |
+| [ZWRT](https://github.com/Opnwall/OpenWrt-Buid/actions/workflows/build-zwrt.yml) | SG350H、F7005MV3、G7615AV5、G7715V5、G7615V1、HX5-FM1Pro | `zwrt-` | [配置](projects/ZWRT-Build)  |
+| [AN7581](https://github.com/Opnwall/OpenWrt-Buid/actions/workflows/build-an7581.yml) | HG5382A、HG5582A、HG5585F CT、XG-040G-MD UBI、ZN515XG-D | `an7581-` | [配置](projects/AN7581-Build)  |
+| [GL-BE6500](https://github.com/Opnwall/OpenWrt-Buid/actions/workflows/build-be6500.yml) | GL-BE6500 | `be6500-` | [配置](projects/BE6500-Build)  |
+| [Gemtek XG2010G](https://github.com/Opnwall/OpenWrt-Buid/actions/workflows/build-xg2010g.yml) | XG2010G | `gemtek-xg2010g-` | [配置](projects/Gemtek-Build)  |
+| [Gemtek XR1710G](https://github.com/Opnwall/OpenWrt-Buid/actions/workflows/build-xr1710g.yml) | XR1710G | `gemtek-xr1710g-` | [配置](projects/Gemtek-Build)  |
 
 ## 下载与版本保留
 
