@@ -16,11 +16,11 @@ jobs:
             test "$(git rev-parse FETCH_HEAD^{tree})" = "$3"
             git read-tree --prefix="projects/$1/" "$2^{tree}"
           }
-          import_project Gemtek-Build c95afb14489ecca8499179d0801f63d4c42f3f2f c95afb14489ecca8499179d0801f63d4c42f3f2f
-          import_project ZWRT-Build b90c538fcdcd90ec9522a09bd23b1fcad2b152e6 b90c538fcdcd90ec9522a09bd23b1fcad2b152e6
-          import_project Tyfza1-Build e22eaca58e28b3718577508505c4c4a6356a77ed e22eaca58e28b3718577508505c4c4a6356a77ed
-          import_project BE6500-Build 1d6d0f37a3415e157ede7d8d575b341d96d531e5 1d6d0f37a3415e157ede7d8d575b341d96d531e5
-          import_project AN7581-Build 2b04e58bd89efd061f37a27f28258403a27b1916 2b04e58bd89efd061f37a27f28258403a27b1916
+          import_project Gemtek-Build c95afb14489ecca8499179d0801f63d4c42f3f2f 5757734900edf5ea2004bc455d3cbc0738951528
+          import_project ZWRT-Build b90c538fcdcd90ec9522a09bd23b1fcad2b152e6 9624c201fc3bfbbf1d72b4a967ea161bcdb8c005
+          import_project Tyfza1-Build e22eaca58e28b3718577508505c4c4a6356a77ed 4b2884bfbceaa399da7bcaf9dbc2a3aa7c5e66d0
+          import_project BE6500-Build 1d6d0f37a3415e157ede7d8d575b341d96d531e5 134b4346daa26d19acd2b307bd0f4fa32164ec01
+          import_project AN7581-Build 2b04e58bd89efd061f37a27f28258403a27b1916 4b3c93f5a2624273e341de5e374b725b01812704
           git rm .github/workflows/import.yml
           git -c user.name=github-actions[bot] -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Import five pinned OpenWrt project trees'
           git push origin HEAD:main
