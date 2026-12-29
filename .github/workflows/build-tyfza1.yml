@@ -14,7 +14,12 @@ on:
     - cron: '0 16 * * *'
   push:
     branches: [main]
-    paths: ['configs/**', 'package/**', 'files/**', 'patches/**', 'scripts/**', '.github/workflows/build.yml']
+    paths:
+      - 'projects/Tyfza1-Build/**'
+      - '!projects/Tyfza1-Build/**/*.md'
+      - '.github/workflows/build-tyfza1.yml'
+      - 'ci/**'
+
 permissions:
   contents: read
 concurrency:
@@ -33,6 +38,8 @@ jobs:
       CCACHE_COMPILERCHECK: content
     steps:
       - uses: actions/checkout@v4
+      - name: Stage Tyfza1-Build in this runner
+        run: bash ci/stage.sh Tyfza1-Build
       - name: Free runner disk
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android
@@ -136,6 +143,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      - name: Stage Tyfza1-Build in this runner
+        run: bash ci/stage.sh Tyfza1-Build
       - uses: actions/download-artifact@v4
         with:
           pattern: firmware-*
@@ -143,12 +152,16 @@ jobs:
           path: firmware
       - name: Generate release notes from build artifacts
         run: python3 scripts/generate_release_notes.py firmware /tmp/release-notes.txt
+      - name: Format release notes using the BE6500 layout
+        run: python3 ci/notes.py /tmp/release-notes.txt
       - name: Publish both models
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="tyfza1-$(TZ=Asia/Shanghai date +%Y%m%d)-${GITHUB_RUN_NUMBER}"
+          tag="tyfza1-$(TZ=Asia/Shanghai date +%Y%m%d)-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           gh release create "$tag" firmware/*.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "TYFZA1 双版本 $(TZ=Asia/Shanghai date +%F) #${GITHUB_RUN_NUMBER}" --notes-file /tmp/release-notes.txt
-          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,createdAt --jq 'map(select(.tagName | startswith("tyfza1-"))) | sort_by(.createdAt) | reverse | .[3:] | .[].tagName' | while read -r old; do
-            [ -z "$old" ] || gh release delete "$old" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
-          done
+
+      - name: Keep the latest three published tyfza1 versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ci/retain.py tyfza1

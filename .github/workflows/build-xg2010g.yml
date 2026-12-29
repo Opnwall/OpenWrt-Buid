@@ -16,17 +16,16 @@ on:
         type: boolean
         default: true
   schedule:
-    # 每天北京时间 00:30 自动同步上游最新代码并编译（与 XR1710G 错开）
-    - cron: '30 16 * * *'
+    - cron: '0 16 * * *'
   push:
-    branches: [master, main]
+    branches: [main]
     paths:
-      - 'configs/xg2010g.config'
-      - 'configs/xg2010g/**'
-      - 'files/**'
-      - 'package/**'
-      - 'scripts/**'
+      - 'projects/Gemtek-Build/**'
+      - '!projects/Gemtek-Build/**/*.md'
+      - '!projects/Gemtek-Build/configs/xr1710g.config'
+      - '!projects/Gemtek-Build/configs/xr1710g/**'
       - '.github/workflows/build-xg2010g.yml'
+      - 'ci/**'
 
 permissions:
   contents: read
@@ -52,6 +51,8 @@ jobs:
     steps:
       - name: Checkout build repo
         uses: actions/checkout@v4
+      - name: Stage Gemtek-Build in this runner
+        run: bash ci/stage.sh Gemtek-Build
 
       - name: Free runner disk
         run: |
@@ -294,10 +295,11 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
-      actions: write
     steps:
       - name: Checkout build repo
         uses: actions/checkout@v4
+      - name: Stage Gemtek-Build in this runner
+        run: bash ci/stage.sh Gemtek-Build
 
       - name: Download XG2010G artifact
         uses: actions/download-artifact@v4
@@ -307,10 +309,12 @@ jobs:
 
       - name: Compute release tag
         run: |
-          echo "RELEASE_TAG=gemtek-xg2010g-$(TZ=Asia/Shanghai date +%Y%m%d)-${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=gemtek-xg2010g-$(TZ=Asia/Shanghai date +%Y%m%d)-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_ENV"
 
       - name: Generate release notes from build artifacts
         run: python3 scripts/release_notes.py firmware /tmp/release-notes.txt
+      - name: Format release notes using the BE6500 layout
+        run: python3 ci/notes.py /tmp/release-notes.txt
 
       - name: Publish GitHub Release
         env:
@@ -321,15 +325,8 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "Gemtek XG2010G 定制固件 $(TZ=Asia/Shanghai date +%F) #${GITHUB_RUN_NUMBER}" \
             --notes-file /tmp/release-notes.txt
-          # 只保留最近 3 个 XG2010G Release
-          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,createdAt \
-            --jq 'map(select(.tagName | startswith("gemtek-xg2010g-"))) | sort_by(.createdAt) | reverse | .[3:] | .[].tagName' \
-            | while read -r old; do
-                [ -z "$old" ] || gh release delete "$old" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
-              done
 
-      - name: Keep only the latest 3 XG2010G workflow runs
-        if: always()
+      - name: Keep the latest three published gemtek-xg2010g versions
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/cleanup_runs.py --workflow build-xg2010g.yml --keep 3
+        run: python3 ci/retain.py gemtek-xg2010g

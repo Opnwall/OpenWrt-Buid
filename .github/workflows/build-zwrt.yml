@@ -14,10 +14,21 @@ on:
   # 每天 00:00（北京时间）自动同步 fxfall/ZWRT@next 并编译 6 台
   # GitHub Actions cron 使用 UTC，北京时间 00:00 = UTC 前一日 16:00
   schedule:
-    - cron: "0 16 * * *"
+    - cron: '0 16 * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'projects/ZWRT-Build/**'
+      - '!projects/ZWRT-Build/**/*.md'
+      - '.github/workflows/build-zwrt.yml'
+      - 'ci/**'
 
 permissions:
   contents: write
+
+concurrency:
+  group: zwrt-firmware
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -49,6 +60,8 @@ jobs:
     steps:
       - name: Checkout config repo
         uses: actions/checkout@v4
+      - name: Stage ZWRT-Build in this runner
+        run: bash ci/stage.sh ZWRT-Build
 
       - name: Free disk space
         run: |
@@ -67,7 +80,7 @@ jobs:
           DATE=$(TZ='Asia/Shanghai' date +'%Y%m%d')
           echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
           echo "date=${DATE}" >> "$GITHUB_OUTPUT"
-          echo "tag=zwrt-${DATE}-${SHA}" >> "$GITHUB_OUTPUT"
+          echo "tag=zwrt-${DATE}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
 
       - name: Download latest MaoFan release
         env:
@@ -181,6 +194,7 @@ jobs:
           NAME: ${{ matrix.name }}
         run: |
           mkdir -p "release/${NAME}"
+          git -C zwrt rev-parse HEAD > "release/${NAME}/source-${NAME}.txt"
           # 只收集属于本设备的镜像与 manifest，避免多个 job 的共享文件(sha256sums/rootfs.cpio.gz)在 Release 中重名覆盖
           # 用 "-${DEVICE}-" / ".${DEVICE}." 精确匹配：zte_g7615 不会误收 zte_g7615av5 的产物
           cp -v zwrt/bin/targets/zte/zx279133/*"-${DEVICE}-"* "release/${NAME}/" 2>/dev/null || true
@@ -231,6 +245,8 @@ jobs:
     steps:
       - name: Checkout (for tag info)
         uses: actions/checkout@v4
+      - name: Stage ZWRT-Build in this runner
+        run: bash ci/stage.sh ZWRT-Build
 
       - name: Download all artifacts
         uses: actions/download-artifact@v4
@@ -243,44 +259,32 @@ jobs:
       - name: Get source SHA and date
         id: meta
         run: |
-          SHA=$(curl -s https://api.github.com/repos/fxfall/ZWRT/commits/next | grep -m1 '"sha"' | cut -d'"' -f4 | cut -c1-9)
+          SHA=$(sort -u release-final/source-*.txt)
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo 'ZWRT source revisions differ across devices'; exit 1; }
           DATE=$(TZ='Asia/Shanghai' date +'%Y%m%d')
           [ -z "$SHA" ] && SHA=unknown
           echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
           echo "date=${DATE}" >> "$GITHUB_OUTPUT"
-          echo "tag=zwrt-${DATE}-${SHA}" >> "$GITHUB_OUTPUT"
+          echo "tag=zwrt-${DATE}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
 
       - name: Generate release notes from build artifacts
         env:
           SOURCE_SHA: ${{ steps.meta.outputs.sha }}
         run: python3 scripts/generate_release_notes.py release-final /tmp/release-notes.md
+      - name: Format release notes using the BE6500 layout
+        run: python3 ci/notes.py /tmp/release-notes.md
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          target_commitish: ${{ github.sha }}
           tag_name: ${{ steps.meta.outputs.tag }}
           name: "ZWRT 6设备固件 ${{ steps.meta.outputs.date }} (${{ steps.meta.outputs.sha }})"
           body_path: /tmp/release-notes.md
           files: release-final/*
           fail_on_unmatched_files: true
 
-      - name: Keep only latest 3 releases
+      - name: Keep the latest three published zwrt versions
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          echo "===== 清理旧 Release，仅保留最近 3 次编译成果 ====="
-          # 按创建时间倒序，删掉第 4 个及以后；仅处理 zwrt- 前缀，避免误删其他 Release
-          OLD=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 \
-            --json tagName,createdAt \
-            --jq 'map(select(.tagName | startswith("zwrt-"))) | sort_by(.createdAt) | reverse | .[3:] | .[].tagName')
-          if [ -z "$OLD" ]; then
-            echo "无需清理（Release 数量 ≤ 3）"
-          else
-            echo "$OLD" | while read -r tag; do
-              [ -z "$tag" ] && continue
-              echo "删除旧 Release: $tag"
-              gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
-            done
-          fi
-          echo "--- 当前 Release 列表 ---"
-          gh release list --repo "$GITHUB_REPOSITORY" --limit 10
+        run: python3 ci/retain.py zwrt

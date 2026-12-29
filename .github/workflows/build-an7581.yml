@@ -2,13 +2,18 @@ name: Build AN7581 Firmware (5 devices)
 
 on:
   schedule:
-    # UTC 16:00 = 北京时间次日 00:00
     - cron: '0 16 * * *'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'projects/AN7581-Build/**'
+      - '!projects/AN7581-Build/**/*.md'
+      - '.github/workflows/build-an7581.yml'
+      - 'ci/**'
 
 permissions:
   contents: write
-  actions: write
 
 concurrency:
   group: ponwrt-an7581-build
@@ -18,7 +23,6 @@ env:
   TZ: Asia/Shanghai
   UPSTREAM_REPO: https://github.com/pbs05/ponwrt.git
   UPSTREAM_BRANCH: master
-  KEEP_BUILDS: '3'
 
 jobs:
   build:
@@ -28,6 +32,8 @@ jobs:
     steps:
       - name: 检出本编译配置仓库
         uses: actions/checkout@v4
+      - name: Stage AN7581-Build in this runner
+        run: bash ci/stage.sh AN7581-Build
 
       - name: 清理 Runner 磁盘
         run: |
@@ -81,8 +87,8 @@ jobs:
           echo "周号=$(date +%Y%W)" >> "$GITHUB_OUTPUT"
           # 工具链缓存指纹
           tc_hash=$(cat tools/Makefile toolchain/Makefile 2>/dev/null | sha256sum | cut -c1-12)
-          echo "TC_KEY=tc-$(date +%Y%W)-${tc_hash}" >> "$GITHUB_ENV"
-          echo "TC_PREFIX=tc-" >> "$GITHUB_ENV"
+          echo "TC_KEY=an7581-tc-$(date +%Y%W)-${tc_hash}" >> "$GITHUB_ENV"
+          echo "TC_PREFIX=an7581-tc-" >> "$GITHUB_ENV"
           echo "上游版本：$(git log -1 --oneline)"
 
       - name: 每次从源码拉取最新猫饭主题
@@ -122,12 +128,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$SRC/staging_dir"
-          if gh release view toolchain-cache >/dev/null 2>&1; then
-            asset=$(gh release view toolchain-cache --json assets -q ".assets[].name" \
+          if gh release view an7581-toolchain-cache >/dev/null 2>&1; then
+            asset=$(gh release view an7581-toolchain-cache --json assets -q ".assets[].name" \
               | grep "^${TC_PREFIX}" | sort -r | head -n 1 || true)
             if [ -n "$asset" ]; then
               echo "从 Release 恢复：$asset"
-              gh release download toolchain-cache --pattern "$asset" --dir "$RUNNER_TEMP" || exit 0
+              gh release download an7581-toolchain-cache --pattern "$asset" --dir "$RUNNER_TEMP" || exit 0
               tar --zstd -xf "$RUNNER_TEMP/$asset" -C "$SRC" && \
                 echo "TC_FROM=release" >> "$GITHUB_ENV" || \
                 echo "::warning::Release 缓存解压失败，将重新编译工具链"
@@ -188,15 +194,15 @@ jobs:
           cd "$SRC"
           asset="${TC_KEY}.tzst"
           tar --zstd -cf "$asset" staging_dir/host* staging_dir/tool*
-          gh release view toolchain-cache >/dev/null 2>&1 || \
-            gh release create toolchain-cache --title "工具链缓存（自动维护，勿删）" \
+          gh release view an7581-toolchain-cache >/dev/null 2>&1 || \
+            gh release create an7581-toolchain-cache --title "工具链缓存（自动维护，勿删）" \
               --notes "CI 自动维护的工具链缓存，不参与「只保留最近 3 次编译成果」清理。" \
               --prerelease --latest=false
-          gh release view toolchain-cache --json assets -q '.assets[].name' \
+          gh release view an7581-toolchain-cache --json assets -q '.assets[].name' \
             | grep "^${TC_PREFIX}" | while read -r old; do
-                gh release delete-asset toolchain-cache "$old" -y 2>/dev/null || true
+                gh release delete-asset an7581-toolchain-cache "$old" -y 2>/dev/null || true
               done
-          gh release upload toolchain-cache "$asset" --clobber
+          gh release upload an7581-toolchain-cache "$asset" --clobber
           rm -f "$asset"
 
       - name: 下载软件包源码
@@ -229,7 +235,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: diag-${{ env.UPSTREAM_SHORT }}-${{ github.run_number }}
+          name: an7581-diag-${{ env.UPSTREAM_SHORT }}-${{ github.run_number }}
           path: |
             ${{ runner.temp }}/build.log
             ${{ runner.temp }}/config.full
@@ -252,26 +258,29 @@ jobs:
 
       - name: 准备发布标签
         run: |
-          TAG="v$(date +%Y%m%d-%H%M)-${UPSTREAM_SHORT}"
+          TAG="an7581-$(date +%Y%m%d)-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
 
       - name: 生成发布说明
         env:
           RELEASE_TAG: ${{ env.RELEASE_TAG }}
         run: python3 scripts/generate-release-notes.py "$RUNNER_TEMP/out" /tmp/release-notes.txt
+      - name: Format release notes using the BE6500 layout
+        run: python3 ci/notes.py /tmp/release-notes.txt
 
       - name: 发布 Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$RELEASE_TAG" --title "PonWrt AN7581 $RELEASE_TAG" \
+          gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --title "PonWrt AN7581 $RELEASE_TAG" \
             --notes-file /tmp/release-notes.txt \
             "$RUNNER_TEMP/out"/*
 
-      - name: 只保留最近 3 次编译成果
+
+      - name: Keep the latest three published an7581 versions
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash scripts/prune-releases.sh "$KEEP_BUILDS"
+        run: python3 ci/retain.py an7581
 
       - name: 构建摘要
         if: always()
