@@ -17,16 +17,6 @@
 
 每条工作流仅保留最近 **3 个正式固件版本**。确认新版本上传成功后，按发布时间清理本系列旧 Release 和对应标签。构建失败、取消或关闭发布不清理。工具链预发布缓存不计入固件版本。Actions 临时产物按各工作流设置到期。
 
-发布说明沿用 GL-BE6500 格式，依次列出版本信息、LuCI 组件、源码 Feed 版本、软件包清单，并保留各机型的镜像校验和刷机提示。
-
 ## 维护
 
 根目录 `.github/workflows/` 管理编译和发布，`ci/` 放置公共脚本。项目子目录保留各自的配置、插件、补丁和构建脚本。子目录文档中的旧仓库地址、定时和保留规则仅供追溯，以本页为准。
-
-### 初始导入版本
-
-- [Gemtek-Build · c95afb14489e](https://github.com/Opnwall/Gemtek-Build/tree/c95afb14489ecca8499179d0801f63d4c42f3f2f)
-- [ZWRT-Build · b90c538fcdcd](https://github.com/Opnwall/ZWRT-Build/tree/b90c538fcdcd90ec9522a09bd23b1fcad2b152e6)
-- [Tyfza1-Build · e22eaca58e28](https://github.com/Opnwall/Tyfza1-Build/tree/e22eaca58e28b3718577508505c4c4a6356a77ed)
-- [BE6500-Build · 1d6d0f37a341](https://github.com/Opnwall/BE6500-Build/tree/1d6d0f37a3415e157ede7d8d575b341d96d531e5)
-- [AN7581-Build · 2b04e58bd89e](https://github.com/Opnwall/AN7581-Build/tree/2b04e58bd89efd061f37a27f28258403a27b1916)
