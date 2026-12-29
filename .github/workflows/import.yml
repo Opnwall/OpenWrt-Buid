@@ -1,0 +1,26 @@
+name: Import pinned OpenWrt build trees
+on: push
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.repository == 'Opnwall/OpenWrt-Buid' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import verified source snapshots
+        run: |
+          set -euo pipefail
+          import_project() {
+            git fetch --no-tags --depth=1 "https://github.com/Opnwall/$1.git" "$2"
+            test "$(git rev-parse FETCH_HEAD^{tree})" = "$3"
+            git read-tree --prefix="projects/$1/" "$2^{tree}"
+          }
+          import_project Gemtek-Build c95afb14489ecca8499179d0801f63d4c42f3f2f c95afb14489ecca8499179d0801f63d4c42f3f2f
+          import_project ZWRT-Build b90c538fcdcd90ec9522a09bd23b1fcad2b152e6 b90c538fcdcd90ec9522a09bd23b1fcad2b152e6
+          import_project Tyfza1-Build e22eaca58e28b3718577508505c4c4a6356a77ed e22eaca58e28b3718577508505c4c4a6356a77ed
+          import_project BE6500-Build 1d6d0f37a3415e157ede7d8d575b341d96d531e5 1d6d0f37a3415e157ede7d8d575b341d96d531e5
+          import_project AN7581-Build 2b04e58bd89efd061f37a27f28258403a27b1916 2b04e58bd89efd061f37a27f28258403a27b1916
+          git rm .github/workflows/import.yml
+          git -c user.name=github-actions[bot] -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Import five pinned OpenWrt project trees'
+          git push origin HEAD:main
