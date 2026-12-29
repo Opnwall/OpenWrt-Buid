@@ -47,6 +47,10 @@ cp "$target"/*gl-be6500-squashfs-{factory,sysupgrade}.bin "$target"/*gl-be6500.m
 for pkg in kmod-nft-fullcone ddns-scripts-cloudflare luci-app-ddns luci-app-ssr-plus luci-theme-maofan luci-theme-bootstrap; do
   grep -q "^$pkg - " "$output"/images/*.manifest
 done
+if grep -Eq '^luci-app-online-hosts([[:space:]]|$)' "$output"/images/*.manifest; then
+  echo 'Unexpected online hosts package in BE6500 image' >&2
+  exit 1
+fi
 python3 "$repo/scripts/verify-image.py" "$output"
 cp "$output/image-verification.json" "$output/images/"
 cp "$output/feed-revisions.txt" "$output/images/"

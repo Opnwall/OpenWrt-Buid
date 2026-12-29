@@ -22,7 +22,7 @@ permissions:
 
 concurrency:
   group: be6500-firmware
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   build:

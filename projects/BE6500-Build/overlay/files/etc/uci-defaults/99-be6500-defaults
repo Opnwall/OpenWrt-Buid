@@ -12,5 +12,4 @@ uci commit luci
 passwd -d root
 sed -i 's/^root:[^:]*:/root::/' /etc/shadow
 
-/etc/init.d/luci-online-hosts enable
 exit 0
