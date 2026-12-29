@@ -1,0 +1,4 @@
+config core 'main'
+	option lang 'zh-cn'
+	option mediaurlbase '/luci-static/maofan'
+	option resourcebase '/luci-static/resources'

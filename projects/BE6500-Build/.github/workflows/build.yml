@@ -1,0 +1,91 @@
+name: Build GL-BE6500 firmware
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 发布到 GitHub Releases
+        type: boolean
+        default: true
+  schedule:
+    - cron: '0 16 * * 4'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: be6500-firmware
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 3G
+      BUILD_JOBS: '4'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Free runner space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost
+          df -h
+      - name: Install build dependencies
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y \
+            asciidoc autoconf automake autopoint bison build-essential ccache clang cmake cpio \
+            device-tree-compiler file flex g++-multilib gawk gettext git gperf help2man intltool \
+            libelf-dev libgmp-dev libltdl-dev libmpc-dev libmpfr-dev libncurses-dev libssl-dev \
+            libtool libyaml-dev lld llvm ninja-build patch pkgconf python3 python3-ply \
+            python3-pyelftools rsync squashfs-tools swig texinfo time unzip wget xsltproc xxd zlib1g-dev zstd
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - name: Expose Go bootstrap directory
+        run: ln -s "$(go env GOROOT)" /tmp/be6500-go-bootstrap
+      - uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: be6500-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          restore-keys: be6500-${{ runner.os }}-${{ runner.arch }}-
+      - name: Compile and verify firmware
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p output
+          ./scripts/build.sh 2>&1 | tee output/build.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GL-BE6500-firmware
+          path: output/images/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log
+          path: output/build.log
+          if-no-files-found: ignore
+
+  release:
+    if: github.event_name == 'schedule' || inputs.publish_release
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: GL-BE6500-firmware
+          path: firmware
+      - name: Publish firmware
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="be6500-$(TZ=Asia/Shanghai date +%Y%m%d)-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "$tag" --notes-file firmware/release-notes.md firmware/*

@@ -1,0 +1,4 @@
+# 额外软件源：用于复现 192.168.18.1 上的 MaoFan 主题/仪表盘与 SSR-Plus、EasyTier
+src-git kenzo https://github.com/kenzok8/openwrt-packages.git;master
+src-git small https://github.com/kenzok8/small.git;master
+src-git easytier https://github.com/EasyTier/luci-app-easytier.git;main

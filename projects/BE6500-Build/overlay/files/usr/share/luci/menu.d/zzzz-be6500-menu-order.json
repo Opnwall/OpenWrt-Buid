@@ -1,0 +1,449 @@
+{
+	"admin/status/overview": {
+		"order": 20,
+		"depends": {
+			"acl": [
+				"luci-mod-status-index"
+			]
+		}
+	},
+	"admin/status/routes": {
+		"order": 21,
+		"depends": {
+			"acl": [
+				"luci-mod-status-routes"
+			],
+			"fs": [
+				{
+					"/usr/libexec/ip-tiny": "absent",
+					"/usr/libexec/ip-full": "absent"
+				}
+			]
+		}
+	},
+	"admin/status/routesj": {
+		"order": 22,
+		"depends": {
+			"acl": [
+				"luci-mod-status-routes-json"
+			],
+			"fs": [
+				{
+					"/usr/libexec/ip-tiny": "executable"
+				},
+				{
+					"/usr/libexec/ip-full": "executable"
+				}
+			]
+		}
+	},
+	"admin/status/processes": {
+		"order": 23,
+		"depends": {
+			"acl": [
+				"luci-mod-status-processes"
+			]
+		}
+	},
+	"admin/status/iptables": {
+		"order": 34,
+		"depends": {
+			"acl": [
+				"luci-mod-status-firewall"
+			],
+			"fs": [
+				{
+					"/usr/sbin/nft": "absent",
+					"/usr/sbin/iptables": "executable"
+				},
+				{
+					"/usr/sbin/nft": "absent",
+					"/usr/sbin/ip6tables": "executable"
+				}
+			]
+		}
+	},
+	"admin/status/nftables": {
+		"order": 35,
+		"depends": {
+			"acl": [
+				"luci-mod-status-firewall"
+			],
+			"fs": {
+				"/usr/sbin/nft": "executable"
+			}
+		}
+	},
+	"admin/status/logs": {
+		"order": 46,
+		"depends": {
+			"acl": [
+				"luci-mod-status-logs"
+			]
+		}
+	},
+	"admin/status/channel_analysis": {
+		"order": 47,
+		"depends": {
+			"acl": [
+				"luci-mod-status-channel_analysis"
+			],
+			"uci": {
+				"wireless": {
+					"@wifi-device": true
+				}
+			}
+		}
+	},
+	"admin/status/realtime": {
+		"order": 48,
+		"depends": {
+			"acl": [
+				"luci-mod-status-realtime"
+			]
+		}
+	},
+	"admin/status/release_ram": {
+		"order": 49,
+		"depends": {
+			"acl": [
+				"luci-app-ramfree"
+			]
+		}
+	},
+	"admin/system/system": {
+		"order": 20,
+		"depends": {
+			"acl": [
+				"luci-mod-system-config"
+			]
+		}
+	},
+	"admin/system/reboot": {
+		"order": 21,
+		"depends": {
+			"acl": [
+				"luci-mod-system-reboot"
+			]
+		}
+	},
+	"admin/system/admin": {
+		"order": 32
+	},
+	"admin/system/package-manager": {
+		"order": 33,
+		"depends": {
+			"acl": [
+				"luci-app-package-manager"
+			]
+		}
+	},
+	"admin/system/startup": {
+		"order": 34,
+		"depends": {
+			"acl": [
+				"luci-mod-system-init"
+			]
+		}
+	},
+	"admin/system/mounts": {
+		"order": 35,
+		"depends": {
+			"acl": [
+				"luci-mod-system-mounts"
+			],
+			"fs": {
+				"/sbin/block": "executable"
+			}
+		}
+	},
+	"admin/system/crontab": {
+		"order": 46,
+		"depends": {
+			"acl": [
+				"luci-mod-system-cron"
+			]
+		}
+	},
+	"admin/system/autoreboot": {
+		"order": 47,
+		"depends": {
+			"acl": [
+				"luci-app-autoreboot"
+			],
+			"uci": {
+				"autoreboot": true
+			}
+		}
+	},
+	"admin/system/leds": {
+		"order": 60,
+		"depends": {
+			"acl": [
+				"luci-mod-system-config"
+			],
+			"fs": {
+				"/sys/class/leds": "directory"
+			}
+		}
+	},
+	"admin/system/flash": {
+		"order": 61,
+		"depends": {
+			"acl": [
+				"luci-mod-system-flash"
+			]
+		}
+	},
+	"admin/system/cpufreq": {
+		"order": 102,
+		"depends": {
+			"acl": [
+				"luci-app-cpufreq"
+			],
+			"uci": {
+				"cpufreq": true
+			}
+		}
+	},
+	"admin/network/network": {
+		"order": 20,
+		"depends": {
+			"acl": [
+				"luci-mod-network-config"
+			]
+		}
+	},
+	"admin/network/wireless": {
+		"order": 21,
+		"depends": {
+			"acl": [
+				"luci-mod-network-config"
+			],
+			"uci": {
+				"wireless": {
+					"@wifi-device": true
+				}
+			}
+		}
+	},
+	"admin/network/routes": {
+		"order": 22,
+		"depends": {
+			"acl": [
+				"luci-mod-network-config"
+			]
+		}
+	},
+	"admin/network/switch": {
+		"order": 33,
+		"depends": {
+			"acl": [
+				"luci-mod-network-config"
+			],
+			"fs": {
+				"/sbin/swconfig": "executable"
+			},
+			"uci": {
+				"network": {
+					"@switch": true
+				}
+			}
+		}
+	},
+	"admin/network/dns": {
+		"order": 34,
+		"depends": {
+			"acl": [
+				"luci-mod-network-dns"
+			],
+			"fs": {
+				"/usr/sbin/dnsmasq": "executable"
+			},
+			"uci": {
+				"dhcp": true
+			}
+		}
+	},
+	"admin/network/firewall": {
+		"order": 35,
+		"depends": {
+			"acl": [
+				"luci-app-firewall"
+			],
+			"fs": {
+				"/sbin/fw3": "executable"
+			},
+			"uci": {
+				"firewall": true
+			}
+		}
+	},
+	"admin/network/dhcp": {
+		"order": 46,
+		"depends": {
+			"acl": [
+				"luci-mod-network-dhcp"
+			],
+			"fs": [
+				{
+					"/usr/sbin/odhcpd": "executable"
+				},
+				{
+					"/usr/sbin/dnsmasq": "executable"
+				}
+			],
+			"uci": {
+				"dhcp": true
+			}
+		}
+	},
+	"admin/network/diagnostics": {
+		"order": 47,
+		"depends": {
+			"acl": [
+				"luci-mod-network-diagnostics"
+			]
+		}
+	},
+	"admin/network/switch-vlan": {
+		"order": 109,
+		"depends": {
+			"acl": [
+				"luci-mod-network-config"
+			],
+			"uci": [
+				{
+					"network": {
+						"@device": {
+							"type": "bridge",
+							"name": "switch",
+							"vlan_filtering": "1"
+						}
+					}
+				},
+				{
+					"network": {
+						"@device": {
+							"type": "bridge",
+							"name": "switch"
+						},
+						"@bridge-vlan": {
+							"device": "switch"
+						}
+					}
+				},
+				{
+					"network": {
+						"@device": {
+							"type": "bridge",
+							"vlan_filtering": "1"
+						}
+					}
+				},
+				{
+					"network": {
+						"@bridge-vlan": true
+					}
+				}
+			]
+		}
+	},
+	"admin/status/logs/syslog": {
+		"order": 40
+	},
+	"admin/status/logs/dmesg": {
+		"order": 41
+	},
+	"admin/status/realtime/load": {
+		"order": 20
+	},
+	"admin/status/realtime/bandwidth": {
+		"order": 21
+	},
+	"admin/status/realtime/wireless": {
+		"order": 22,
+		"depends": {
+			"uci": {
+				"wireless": {
+					"@wifi-device": true
+				}
+			}
+		}
+	},
+	"admin/status/realtime/connections": {
+		"order": 23
+	},
+	"admin/system/admin/password": {
+		"order": 50,
+		"depends": {
+			"acl": [
+				"luci-mod-system-config"
+			]
+		}
+	},
+	"admin/system/admin/dropbear": {
+		"order": 51,
+		"depends": {
+			"acl": [
+				"luci-mod-system-ssh"
+			],
+			"fs": {
+				"/usr/sbin/dropbear": "executable"
+			}
+		}
+	},
+	"admin/system/admin/sshkeys": {
+		"order": 52,
+		"depends": {
+			"acl": [
+				"luci-mod-system-ssh"
+			],
+			"fs": {
+				"/usr/sbin/dropbear": "executable"
+			}
+		}
+	},
+	"admin/system/admin/repokeys": {
+		"order": 73,
+		"depends": {
+			"acl": [
+				"luci-mod-system-repokeys"
+			]
+		}
+	},
+	"admin/system/admin/uhttpd": {
+		"order": 94,
+		"depends": {
+			"acl": [
+				"luci-mod-system-uhttpd"
+			],
+			"fs": {
+				"/usr/sbin/uhttpd": "executable"
+			}
+		}
+	},
+	"admin/network/firewall/ipsets": {
+		"order": 30
+	},
+	"admin/network/firewall/zones": {
+		"order": 41
+	},
+	"admin/network/firewall/forwards": {
+		"order": 42
+	},
+	"admin/network/firewall/rules": {
+		"order": 43
+	},
+	"admin/network/firewall/snats": {
+		"order": 54
+	},
+	"admin/network/firewall/custom": {
+		"order": 55,
+		"depends": {
+			"fs": {
+				"/usr/share/fw3/helpers.conf": "file"
+			}
+		}
+	}
+}

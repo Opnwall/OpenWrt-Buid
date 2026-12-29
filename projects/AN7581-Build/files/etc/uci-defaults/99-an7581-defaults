@@ -1,0 +1,43 @@
+#!/bin/sh
+# 首次启动对齐主题、时区、主机名风格与系统默认设置
+
+uci -q batch <<-EOF
+	set luci.main.mediaurlbase='/luci-static/maofan'
+	set system.@system[0].zonename='Asia/Shanghai'
+	set system.@system[0].timezone='CST-8'
+	set cpufreq.cpufreq.maxfreq0='1000000'
+EOF
+
+# root 密码留空（兜底：即使其它包在首次启动时写入密码也清空）
+passwd -d root >/dev/null 2>&1 || true
+
+board="$(. /lib/functions.sh 2>/dev/null; board_name 2>/dev/null)"
+case "$board" in
+	"fiberhome,hg5382a")          uci -q set system.@system[0].hostname='HG5382A' ;;
+	"fiberhome,hg5582a")          uci -q set system.@system[0].hostname='HG5582A' ;;
+	"fiberhome,hg5585f-ct")       uci -q set system.@system[0].hostname='HG5585F-CT' ;;
+	"nokia,xg-040g-md-ubi")       uci -q set system.@system[0].hostname='XG-040G-MD' ;;
+	"znxt,zn515xg-d")             uci -q set system.@system[0].hostname='ZN515XG-D' ;;
+esac
+
+# 无线默认设置：国家代码 US；5GHz 频宽 160MHz（HE160）
+# 仅对固件包含无线设备的机型生效（如 ZN515XG-D）
+if [ -f /etc/config/wireless ]; then
+	for radio in $(uci -q show wireless | sed -n 's/^wireless\.\([^.]*\)\.type=.*/\1/p' | sort -u); do
+		uci -q set "wireless.${radio}.country='US'"
+		band="$(uci -q get "wireless.${radio}.band")"
+		hwmode="$(uci -q get "wireless.${radio}.hwmode")"
+		channel="$(uci -q get "wireless.${radio}.channel")"
+		if [ "$band" = '5g' ] || [ "$hwmode" = '11a' ] || \
+		   { [ -n "$channel" ] && [ "$channel" -ge 36 ] 2>/dev/null; }; then
+			uci -q set "wireless.${radio}.htmode='HE160'"
+		fi
+	done
+	uci commit wireless
+fi
+
+uci commit luci
+uci commit system
+uci commit cpufreq
+rm -f /etc/uci-defaults/99-an7581-defaults
+exit 0

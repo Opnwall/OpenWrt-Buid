@@ -1,0 +1,289 @@
+name: Build AN7581 Firmware (5 devices)
+
+on:
+  schedule:
+    # UTC 16:00 = 北京时间次日 00:00
+    - cron: '0 16 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: ponwrt-an7581-build
+  cancel-in-progress: false
+
+env:
+  TZ: Asia/Shanghai
+  UPSTREAM_REPO: https://github.com/pbs05/ponwrt.git
+  UPSTREAM_BRANCH: master
+  KEEP_BUILDS: '3'
+
+jobs:
+  build:
+    name: AN7581 五机型固件
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: 检出本编译配置仓库
+        uses: actions/checkout@v4
+
+      - name: 清理 Runner 磁盘
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache /usr/local/share/boost /usr/share/swift \
+            /usr/lib/jvm /usr/local/.ghcup /opt/az
+          sudo apt-get autoremove -y || true
+          sudo apt-get clean || true
+          docker image prune -af 2>/dev/null || true
+          df -h /
+
+      - name: 选择构建目录
+        run: |
+          mnt_avail=0
+          [ -d /mnt ] && mnt_avail=$(df -Pk /mnt | awk 'NR==2{print $4}')
+          if [ "${mnt_avail:-0}" -gt 40000000 ]; then
+            sudo mkdir -p /mnt/build
+            sudo chown -R "$(id -u):$(id -g)" /mnt/build
+            echo "SRC=/mnt/build" >> "$GITHUB_ENV"
+            echo "使用 /mnt 大盘：$((mnt_avail / 1024 / 1024)) GB"
+          else
+            echo "SRC=$GITHUB_WORKSPACE/src" >> "$GITHUB_ENV"
+            echo "使用默认工作区：$(df -h "$GITHUB_WORKSPACE" | awk 'NR==2{print $4}')"
+          fi
+
+      - name: 安装编译依赖
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ack antlr3 asciidoc autoconf automake autopoint bc binutils bison \
+            build-essential bzip2 ccache clang cmake cpio curl device-tree-compiler \
+            dwarves file flex gawk gettext git gnutls-dev gperf haveged help2man \
+            intltool jq lib32gcc-s1 libc6-dev-i386 libelf-dev libglib2.0-dev \
+            libgmp3-dev libltdl-dev libmpc-dev libmpfr-dev libncurses-dev \
+            libpython3-dev libreadline-dev libssl-dev libtool libyaml-dev libz-dev \
+            lld llvm lrzsz mkisofs msmtp nano ninja-build p7zip p7zip-full patch \
+            pkgconf python3 python3-pip python3-ply python3-docutils \
+            python3-pyelftools qemu-utils re2c rsync scons squashfs-tools \
+            subversion swig texinfo uglifyjs upx-ucl unzip vim wget xmlto xxd \
+            zlib1g-dev zstd
+
+      - name: 云端拉取最新 PonWrt 源码（本地不拉源码）
+        run: |
+          git clone --depth 1 -b "$UPSTREAM_BRANCH" "$UPSTREAM_REPO" "$SRC"
+          cd "$SRC"
+          echo "UPSTREAM_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          echo "UPSTREAM_SHORT=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
+          echo "UPSTREAM_DATE=$(git log -1 --format=%ci)" >> "$GITHUB_ENV"
+          echo "周号=$(date +%Y%W)" >> "$GITHUB_OUTPUT"
+          # 工具链缓存指纹
+          tc_hash=$(cat tools/Makefile toolchain/Makefile 2>/dev/null | sha256sum | cut -c1-12)
+          echo "TC_KEY=tc-$(date +%Y%W)-${tc_hash}" >> "$GITHUB_ENV"
+          echo "TC_PREFIX=tc-" >> "$GITHUB_ENV"
+          echo "上游版本：$(git log -1 --oneline)"
+
+      - name: 每次从源码拉取最新猫饭主题
+        run: |
+          set -e
+          git clone --depth 1 -b main https://github.com/huladabang/luci-theme-maofan.git \
+            "$RUNNER_TEMP/maofan-src"
+          cd "$RUNNER_TEMP/maofan-src"
+          commit=$(git rev-parse HEAD)
+          version=$(grep -m1 '^PKG_VERSION:=' packages/luci-theme-maofan/Makefile | cut -d= -f2)
+          echo "$commit" > .maofan-commit
+          echo "MAOFAN_SRC=$RUNNER_TEMP/maofan-src" >> "$GITHUB_ENV"
+          echo "MAOFAN_COMMIT=${commit:0:8}" >> "$GITHUB_ENV"
+          echo "MAOFAN_VERSION=$version" >> "$GITHUB_ENV"
+          echo "MAOFAN_DATE=$(git log -1 --format=%ci)" >> "$GITHUB_ENV"
+          echo "猫饭主题源码：huladabang/luci-theme-maofan@${commit:0:8} (v$version)"
+
+      - name: 集成 EasyTier 最新官方 aarch64 二进制
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/install-easytier-bin.sh "$GITHUB_WORKSPACE/custom-packages/luci-app-easytier"
+
+      - name: 恢复工具链缓存（Actions）
+        id: tc_actions
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: |
+            ${{ env.SRC }}/staging_dir/host*
+            ${{ env.SRC }}/staging_dir/tool*
+          key: ${{ env.TC_KEY }}
+
+      - name: 恢复工具链缓存（Release 备份）
+        id: tc_release
+        if: steps.tc_actions.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$SRC/staging_dir"
+          if gh release view toolchain-cache >/dev/null 2>&1; then
+            asset=$(gh release view toolchain-cache --json assets -q ".assets[].name" \
+              | grep "^${TC_PREFIX}" | sort -r | head -n 1 || true)
+            if [ -n "$asset" ]; then
+              echo "从 Release 恢复：$asset"
+              gh release download toolchain-cache --pattern "$asset" --dir "$RUNNER_TEMP" || exit 0
+              tar --zstd -xf "$RUNNER_TEMP/$asset" -C "$SRC" && \
+                echo "TC_FROM=release" >> "$GITHUB_ENV" || \
+                echo "::warning::Release 缓存解压失败，将重新编译工具链"
+              rm -f "$RUNNER_TEMP/$asset"
+            fi
+          fi
+
+      - name: 初始化 ccache
+        run: |
+          export CCACHE_DIR="$RUNNER_TEMP/.ccache"
+          ccache -M 4G
+          ccache --set-config=compression=true || true
+
+      - name: 生成配置（叠加插件/主题/机型）
+        run: bash scripts/gen-config.sh "$SRC" "$GITHUB_WORKSPACE"
+
+      - name: 校验配置
+        run: bash scripts/verify-config.sh "$SRC" "$GITHUB_WORKSPACE"
+
+      - name: 编译工具链（缓存未命中时）
+        id: toolchain
+        run: |
+          if compgen -G "$SRC/staging_dir/toolchain-aarch64_cortex-a53_gcc-*" >/dev/null \
+             && [ -d "$SRC/staging_dir/host/bin" ]; then
+            echo "工具链缓存命中，跳过 tools/toolchain 编译"
+            echo "need_save=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "开始编译工具链..."
+            cd "$SRC"
+            make tools/install -j"$(nproc)" || make tools/install -j1 V=s
+            make toolchain/install -j"$(nproc)" || make toolchain/install -j1 V=s
+            echo "need_save=true" >> "$GITHUB_OUTPUT"
+          fi
+          touch "$SRC/toolchain/stamp-compile" "$SRC/tools/stamp-compile" 2>/dev/null || true
+          if [ ! -x "$SRC/staging_dir/host/bin/ccache" ]; then
+            cd "$SRC" && (make tools/ccache/install -j"$(nproc)" || {
+              echo "::warning::tools/ccache 补装失败，关闭 CONFIG_CCACHE"
+              sed -i 's/^CONFIG_CCACHE=y/# CONFIG_CCACHE is not set/' .config
+            })
+          fi
+
+      - name: 保存工具链缓存（Actions）
+        if: steps.toolchain.outputs.need_save == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ env.SRC }}/staging_dir/host*
+            ${{ env.SRC }}/staging_dir/tool*
+          key: ${{ env.TC_KEY }}
+
+      - name: 保存工具链缓存（Release 备份）
+        if: steps.toolchain.outputs.need_save == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$SRC"
+          asset="${TC_KEY}.tzst"
+          tar --zstd -cf "$asset" staging_dir/host* staging_dir/tool*
+          gh release view toolchain-cache >/dev/null 2>&1 || \
+            gh release create toolchain-cache --title "工具链缓存（自动维护，勿删）" \
+              --notes "CI 自动维护的工具链缓存，不参与「只保留最近 3 次编译成果」清理。" \
+              --prerelease --latest=false
+          gh release view toolchain-cache --json assets -q '.assets[].name' \
+            | grep "^${TC_PREFIX}" | while read -r old; do
+                gh release delete-asset toolchain-cache "$old" -y 2>/dev/null || true
+              done
+          gh release upload toolchain-cache "$asset" --clobber
+          rm -f "$asset"
+
+      - name: 下载软件包源码
+        run: |
+          cd "$SRC"
+          for i in 1 2 3; do
+            if make download -j8; then break; fi
+            echo "::warning::第 $i 次 make download 失败，重试"
+            sleep 5
+          done
+          find dl -maxdepth 1 -size -1024c -type f -delete 2>/dev/null || true
+
+      - name: 编译固件
+        shell: bash
+        run: |
+          cd "$SRC"
+          start=$(date +%s)
+          JOBS=$(awk -v p="$(nproc)" '/^MemAvailable:/{m=int($2/2097152)+1} END{print (m<p?m:p)}' /proc/meminfo)
+          echo "并行任务数：$JOBS"
+          if make -j"$JOBS" 2>&1 | tee "$RUNNER_TEMP/build.log"; then
+            echo "编译成功，耗时 $(( ($(date +%s) - start) / 60 )) 分钟"
+          elif make -j1 V=s 2>&1 | tee -a "$RUNNER_TEMP/build.log"; then
+            echo "单线程重试编译成功，耗时 $(( ($(date +%s) - start) / 60 )) 分钟"
+          else
+            echo "::error::固件编译失败，请查看上传的构建日志"
+            exit 1
+          fi
+
+      - name: 上传失败诊断日志
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diag-${{ env.UPSTREAM_SHORT }}-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/build.log
+            ${{ runner.temp }}/config.full
+            ${{ runner.temp }}/menu-sort.log
+            ${{ runner.temp }}/menu-plan.json
+            ${{ env.SRC }}/logs/
+          retention-days: 7
+          if-no-files-found: warn
+
+      - name: 收集产物并校验
+        run: bash scripts/collect-artifacts.sh "$SRC" "$RUNNER_TEMP/out" "$GITHUB_WORKSPACE"
+
+      - name: 上传 Actions Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ponwrt-an7581-${{ env.UPSTREAM_SHORT }}-${{ github.run_number }}
+          path: ${{ runner.temp }}/out/*
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: 准备发布标签
+        run: |
+          TAG="v$(date +%Y%m%d-%H%M)-${UPSTREAM_SHORT}"
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+
+      - name: 生成发布说明
+        env:
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+        run: python3 scripts/generate-release-notes.py "$RUNNER_TEMP/out" /tmp/release-notes.txt
+
+      - name: 发布 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$RELEASE_TAG" --title "PonWrt AN7581 $RELEASE_TAG" \
+            --notes-file /tmp/release-notes.txt \
+            "$RUNNER_TEMP/out"/*
+
+      - name: 只保留最近 3 次编译成果
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/prune-releases.sh "$KEEP_BUILDS"
+
+      - name: 构建摘要
+        if: always()
+        run: |
+          {
+            echo "## PonWrt AN7581 云编译"
+            echo ""
+            echo "- 上游源码：pbs05/ponwrt@${UPSTREAM_SHORT:-unknown} (${UPSTREAM_DATE:-unknown})"
+            echo "- 猫饭主题源码：huladabang/luci-theme-maofan@${MAOFAN_COMMIT:-unknown} (v${MAOFAN_VERSION:-unknown})，每次编译从源码更新"
+            echo "- EasyTier：官方最新 aarch64 二进制 v${EASYTIER_VERSION:-unknown} + LuCI；SSR Plus+ 启用最新二进制组件"
+            echo "- PON：完全沿用 PonWrt 自带源码与配置"
+            echo "- 默认设置：LAN 192.168.1.1、root 密码留空、cpufreq 默认最大频率 1000000"
+            echo "- 机型：HG5382A、HG5582A（与 HG5382A 通刷）、HG5585F CT、XG-040G-MD UBI、ZN515XG-D"
+            echo "- Release：${RELEASE_TAG:-未生成}"
+          } >> "$GITHUB_STEP_SUMMARY"

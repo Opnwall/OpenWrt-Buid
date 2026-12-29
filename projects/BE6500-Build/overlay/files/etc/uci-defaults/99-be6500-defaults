@@ -1,0 +1,16 @@
+#!/bin/sh
+# 首次启动 / 恢复出厂设置时固化定制默认项
+uci -q set network.lan.proto='static'
+uci -q set network.lan.ipaddr='192.168.1.1'
+uci -q set network.lan.netmask='255.255.255.0'
+uci -q set luci.main.lang='zh_cn'
+uci -q set luci.main.mediaurlbase='/luci-static/maofan'
+uci commit network
+uci commit luci
+
+# root 密码留空（兼容已设置过密码的镜像）
+passwd -d root
+sed -i 's/^root:[^:]*:/root::/' /etc/shadow
+
+/etc/init.d/luci-online-hosts enable
+exit 0
