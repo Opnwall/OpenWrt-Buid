@@ -2,7 +2,7 @@
 
 五套固件工程独立维护，六个编译入口每天北京时间 00:00 触发（UTC 16:00）。GitHub Actions 繁忙时，实际开工时间可能延后。可以点击下表中的工作流手动运行，也可以在 main 更新对应配置后自动编译。
 
-| 工作流 | 机型或版本 | 发布标签前缀 | 项目目录 |
+| 工作流 | 机型 | 标签前缀 | 项目 |
 | --- | --- | --- | --- |
 | [TYFZA1](https://github.com/Opnwall/OpenWrt-Buid/actions/workflows/build-tyfza1.yml) | 4GE、2.5G | `tyfza1-` | [配置](projects/Tyfza1-Build) |
 | [ZWRT](https://github.com/Opnwall/OpenWrt-Buid/actions/workflows/build-zwrt.yml) | SG350H、F7005MV3、G7615AV5、G7715V5、G7615V1、HX5-FM1Pro | `zwrt-` | [配置](projects/ZWRT-Build) |
