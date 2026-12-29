@@ -316,13 +316,19 @@ jobs:
       - name: Format release notes using the BE6500 layout
         run: python3 ci/notes.py /tmp/release-notes.txt
 
+      - name: Verify build inputs and resolve release target
+        id: release_target
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash ci/release-target.sh Gemtek-Build xg2010g /tmp/release-notes.txt
+
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat /tmp/release-notes.txt
           gh release create "$RELEASE_TAG" firmware/*.zip --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
+            --target "${{ steps.release_target.outputs.target }}" \
             --title "Gemtek XG2010G 定制固件 $(TZ=Asia/Shanghai date +%F) #${GITHUB_RUN_NUMBER}" \
             --notes-file /tmp/release-notes.txt
 
