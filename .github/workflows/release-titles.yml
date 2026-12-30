@@ -48,6 +48,14 @@ jobs:
               'be6500': 'GL-BE6500 固件',
               'an7581': 'PonWrt AN7581',
           }
+          models = {
+              'gemtek-xr1710g': 'Gemtek XR1710G',
+              'gemtek-xg2010g': 'Gemtek XG2010G',
+              'tyfza1': 'TYFZA1',
+              'zwrt': 'ZWRT',
+              'be6500': 'GL-BE6500',
+              'an7581': 'AN7581',
+          }
           pages = api('?per_page=100', '--paginate', '--slurp')
           for r in (item for page in pages for item in page):
               tag = r['tag_name']
@@ -57,12 +65,13 @@ jobs:
               family, day = m.groups()
               label = labels[family]
               date = datetime.datetime.strptime(day, '%Y%m%d').date().isoformat()
-              title = f'{label} {date}'
+              previous = f'{label} {date}'
+              title = f'{models[family]}_{date}'
               old = r['name'] or ''
               if old != title:
                   # Preserve custom names and all non-firmware releases.
-                  if not (old in (tag, 'PonWrt AN7581 ' + tag) or
-                          re.fullmatch(re.escape(title) + r' #\d+', old) or
+                  if not (old in (previous, tag, 'PonWrt AN7581 ' + tag) or
+                          re.fullmatch(re.escape(previous) + r' #\d+', old) or
                           (family == 'zwrt' and re.fullmatch(re.escape(label + ' ' + day) + r' \([a-f0-9]{40}\)', old))):
                       continue
                   path = '/' + str(r['id'])
