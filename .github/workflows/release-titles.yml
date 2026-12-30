@@ -1,0 +1,73 @@
+name: Normalize firmware release titles
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-titles.yml']
+  workflow_dispatch:
+  workflow_run:
+    workflows:
+      - "Build Gemtek XR1710G Firmware"
+      - "Build Gemtek XG2010G Firmware"
+      - "Build TYFZA1 (4GE + 2.5G)"
+      - "Build ZWRT Firmware (6 devices)"
+      - "Build AN7581 Firmware (5 devices)"
+      - "Build GL-BE6500 firmware"
+    branches: [main]
+    types: [completed]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: firmware-release-titles
+  cancel-in-progress: false
+
+jobs:
+  titles:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Never execute code or artifacts from the triggering workflow.
+      - name: Update and verify only generated firmware titles
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import datetime, json, os, re, subprocess
+
+          def api(path, *args):
+              return json.loads(subprocess.check_output(
+                  ['gh', 'api', 'repos/' + os.environ['GITHUB_REPOSITORY'] + '/releases' + path, *args]))
+
+          labels = {
+              'gemtek-xr1710g': 'Gemtek XR1710G 定制固件',
+              'gemtek-xg2010g': 'Gemtek XG2010G 定制固件',
+              'tyfza1': 'TYFZA1 双版本',
+              'zwrt': 'ZWRT 6设备固件',
+              'be6500': 'GL-BE6500 固件',
+              'an7581': 'PonWrt AN7581',
+          }
+          pages = api('?per_page=100', '--paginate', '--slurp')
+          for r in (item for page in pages for item in page):
+              tag = r['tag_name']
+              m = re.fullmatch(r'(.+)-(\d{8})-\d+-\d+', tag)
+              if not m or m[1] not in labels or r['draft'] or r['prerelease']:
+                  continue
+              family, day = m.groups()
+              label = labels[family]
+              date = datetime.datetime.strptime(day, '%Y%m%d').date().isoformat()
+              title = f'{label} {date}'
+              old = r['name'] or ''
+              if old != title:
+                  # Preserve custom names and all non-firmware releases.
+                  if not (old in (tag, 'PonWrt AN7581 ' + tag) or
+                          re.fullmatch(re.escape(title) + r' #\d+', old) or
+                          (family == 'zwrt' and re.fullmatch(re.escape(label + ' ' + day) + r' \([a-f0-9]{40}\)', old))):
+                      continue
+                  path = '/' + str(r['id'])
+                  api(path, '-X', 'PATCH', '-f', 'name=' + title)
+                  check = api(path)
+                  if check['name'] != title or check['tag_name'] != tag:
+                      raise RuntimeError('Title verification failed for ' + tag)
+              print(tag, '=>', title, flush=True)
