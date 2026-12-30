@@ -88,6 +88,24 @@ jobs:
         run: |
           echo "===== 从 huladabang/luci-theme-maofan 下载最新 Release ====="
           python3 scripts/install_maofan_release.py zwrt
+          # Avoid reusing LuCI translations cached before a firmware upgrade.
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          root = Path('zwrt/package/maofan/luci-theme-maofan/root')
+          header = root / 'usr/share/ucode/luci/template/themes/maofan/header.ut'
+          if header.is_file():
+              src = header.read_text()
+              url = "{{ dispatcher.build_url('admin/translations', dispatcher.lang) }}"
+              if url + '"' in src:
+                  rev = os.environ['GITHUB_RUN_ID'] + '-' + os.environ['GITHUB_RUN_ATTEMPT']
+                  header.write_text(src.replace(url + '"', url + '?v=' + rev + '"'))
+                  print('LuCI translation revision', rev)
+              else:
+                  print('::warning::MaoFan translation URL changed, keeping upstream template')
+          else:
+              print('::warning::MaoFan header not found, keeping upstream template')
+          PY
 
       - name: Install HX5 roaming defaults
         if: matrix.device == 'zte_hx5_fm1pro'
@@ -161,6 +179,12 @@ jobs:
           grep -E '^CONFIG_PACKAGE_(acme-acmesh-dnsapi|luci-app-prism|maofan-data|maofan-stun|luci-app-maofan|luci-theme-maofan|easytier|luci-app-zte-sqm|sqm-npu-policy|luci-app-zmesh|zmeshd|zmesh-ctl|cpufreq|luci-app-cpufreq)=' .config || true
           echo "--- 中文语言包校验（ACME / DDNS / UPnP）---"
           grep -E '^CONFIG_PACKAGE_luci-i18n-(acme|ddns|upnp)-zh-cn=' .config || true
+          for app in zte-sqm zmesh; do
+            grep -Fx "CONFIG_PACKAGE_luci-i18n-$app-zh-cn=y" .config || {
+              echo "::error::Missing $app Simplified Chinese package after defconfig"
+              exit 1
+            }
+          done
           echo "--- 设备符号校验 ---"
           grep -E "^CONFIG_TARGET_zte_zx279133_DEVICE_${DEVICE}=" .config
 
@@ -183,6 +207,26 @@ jobs:
             echo "===== ccache 命中率统计 (${{ matrix.name }}) ====="
             CCACHE_DIR="$PWD/.ccache" ccache -s || true
           fi
+
+      - name: Verify ZTE SQM and ZMesh Simplified Chinese catalogs
+        working-directory: zwrt
+        env:
+          DEVICE: ${{ matrix.device }}
+        shell: python
+        run: |
+          from pathlib import Path
+          import os
+          device = os.environ['DEVICE']
+          manifest, = Path('bin/targets/zte/zx279133').glob(f'*-{device}.manifest')
+          packages = {line.split()[0] for line in manifest.read_text().splitlines() if line.strip()}
+          for app, marker in [('zte-sqm', 'ZTE 智能 SQM'), ('zmesh', 'Mesh 组网')]:
+              pkg = f'luci-i18n-{app}-zh-cn'
+              if pkg not in packages:
+                  raise SystemExit(f'{pkg} missing in {manifest}')
+              catalog, = Path('build_dir').glob(f'target-*/root-zte/usr/lib/lua/luci/i18n/{app}.zh-cn.lmo')
+              if marker.encode() not in catalog.read_bytes():
+                  raise SystemExit(f'Missing Chinese menu translation in {catalog}')
+              print(device, pkg, catalog.stat().st_size, marker)
 
       - name: Verify HX5 roaming defaults
         if: matrix.device == 'zte_hx5_fm1pro'
