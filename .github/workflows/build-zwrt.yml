@@ -64,16 +64,22 @@ jobs:
         include:
           - device: star_sg350h
             name: SG350H
+            subtarget: zx279133
           - device: zte_f7005mv3
             name: F7005MV3
+            subtarget: zx279133
           - device: zte_g7615av5
             name: G7615AV5
+            subtarget: zx279133
           - device: zte_g7715v5
             name: G7715V5
+            subtarget: zx279133
           - device: zte_g7615
             name: G7615V1
+            subtarget: zx279132
           - device: zte_hx5_fm1pro
             name: HX5-FM1Pro
+            subtarget: zx279132
 
     steps:
       - name: Checkout config repo
@@ -191,6 +197,7 @@ jobs:
       - name: Apply .config
         env:
           DEVICE: ${{ matrix.device }}
+          SUBTARGET: ${{ matrix.subtarget }}
           ENABLE_CCACHE: ${{ github.event_name != 'workflow_dispatch' || inputs.enable_ccache }}
         run: |
           cp "configs/${DEVICE}.config" zwrt/.config
@@ -210,8 +217,11 @@ jobs:
               exit 1
             }
           done
-          echo "--- 设备符号校验 ---"
-          grep -E "^CONFIG_TARGET_zte_zx279133_DEVICE_${DEVICE}=" .config
+          echo "--- 设备符号校验 (zte/${SUBTARGET}) ---"
+          grep -E "^CONFIG_TARGET_zte_${SUBTARGET}_DEVICE_${DEVICE}=y" .config || {
+            echo "::error::Device ${DEVICE} not found in zte/${SUBTARGET} after defconfig"
+            exit 1
+          }
 
       - name: Download sources
         working-directory: zwrt
@@ -237,12 +247,14 @@ jobs:
         working-directory: zwrt
         env:
           DEVICE: ${{ matrix.device }}
+          SUBTARGET: ${{ matrix.subtarget }}
         shell: python
         run: |
           from pathlib import Path
           import os
           device = os.environ['DEVICE']
-          manifest, = Path('bin/targets/zte/zx279133').glob(f'*-{device}.manifest')
+          subtarget = os.environ['SUBTARGET']
+          manifest, = (Path('bin/targets/zte') / subtarget).glob(f'*-{device}.manifest')
           packages = {line.split()[0] for line in manifest.read_text().splitlines() if line.strip()}
           for app, marker in [('zte-sqm', 'ZTE 智能 SQM'), ('zmesh', 'Mesh 组网')]:
               pkg = f'luci-i18n-{app}-zh-cn'
@@ -255,34 +267,27 @@ jobs:
 
       - name: Verify HX5 roaming defaults
         if: matrix.device == 'zte_hx5_fm1pro'
-        run: python3 patches/hx5/verify.py zwrt/bin/targets/zte/zx279133/*-zte_hx5_fm1pro-squashfs-sysupgrade.bin
+        run: python3 patches/hx5/verify.py zwrt/bin/targets/zte/${{ matrix.subtarget }}/*-zte_hx5_fm1pro-squashfs-sysupgrade.bin
 
       - name: Collect artifacts
         env:
           DEVICE: ${{ matrix.device }}
           NAME: ${{ matrix.name }}
+          SUBTARGET: ${{ matrix.subtarget }}
         run: |
           mkdir -p "release/${NAME}"
           git -C zwrt rev-parse HEAD > "release/${NAME}/source-${NAME}.txt"
+          OUT="zwrt/bin/targets/zte/${SUBTARGET}"
           # 只收集属于本设备的镜像与 manifest，避免多个 job 的共享文件(sha256sums/rootfs.cpio.gz)在 Release 中重名覆盖
           # 用 "-${DEVICE}-" / ".${DEVICE}." 精确匹配：zte_g7615 不会误收 zte_g7615av5 的产物
-          cp -v zwrt/bin/targets/zte/zx279133/*"-${DEVICE}-"* "release/${NAME}/" 2>/dev/null || true
-          cp -v zwrt/bin/targets/zte/zx279133/*"${DEVICE}.manifest" "release/${NAME}/" 2>/dev/null || true
+          cp -v "$OUT"/*"-${DEVICE}-"* "release/${NAME}/" 2>/dev/null || true
+          cp -v "$OUT"/*"${DEVICE}.manifest" "release/${NAME}/" 2>/dev/null || true
           if [ "${DEVICE}" = "star_sg350h" ]; then
-            cp -v zwrt/bin/targets/zte/zx279133/{config.buildinfo,feeds.buildinfo,version.buildinfo} "release/${NAME}/"
+            cp -v "$OUT"/{config.buildinfo,feeds.buildinfo,version.buildinfo} "release/${NAME}/"
           fi
           # 另附本设备的 sha256sums（按设备重命名，避免冲突）
-          if [ -f zwrt/bin/targets/zte/zx279133/sha256sums ]; then
-            cp -v zwrt/bin/targets/zte/zx279133/sha256sums "release/${NAME}/sha256sums-${DEVICE}.txt"
-          fi
-          # G7615V1(zte_g7615) 与 HX5-FM1Pro(zte_hx5_fm1pro) 都是 ZX279132 四核平台，
-          # 固件名 zx279133 改为 zx279132；其他设备保持不变
-          if [ "${DEVICE}" = "zte_g7615" ] || [ "${DEVICE}" = "zte_hx5_fm1pro" ]; then
-            echo "--- ${NAME}: 固件名 zx279133 -> zx279132 ---"
-            for f in release/${NAME}/*zx279133*; do
-              [ -f "$f" ] || continue
-              mv -v "$f" "${f/zx279133/zx279132}"
-            done
+          if [ -f "$OUT/sha256sums" ]; then
+            cp -v "$OUT/sha256sums" "release/${NAME}/sha256sums-${DEVICE}.txt"
           fi
           ls -lh "release/${NAME}/"
           # 校验产物非空（至少有 sysupgrade.bin）

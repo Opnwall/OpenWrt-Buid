@@ -34,22 +34,26 @@ def sub_once(p, old, new, tag):
 # 1. pon-onus.mk: 默认包集去 luci-theme-design，加猫饭主题包
 print("[1] pon-onus.mk 默认包集")
 sub_once('target/linux/zte/image/pon-onus.mk',
-         'luci-base luci-mod-admin-full luci-app-firewall luci-theme-bootstrap luci-theme-design \\\n',
-         'luci-base luci-mod-admin-full luci-app-firewall luci-theme-bootstrap \\\n'
+         '\tluci-theme-design \\\n',
          '\tmaofan-data luci-app-maofan luci-theme-maofan maofan-stun \\\n',
          'pon-onus.mk 去 design 加猫饭')
 
 # 2. routers.mk: 默认包集去 luci-theme-design，加猫饭主题包
 print("[2] routers.mk 默认包集")
 sub_once('target/linux/zte/image/routers.mk',
-         'luci-base luci-mod-admin-full luci-app-firewall luci-theme-bootstrap luci-theme-design \\\n',
-         'luci-base luci-mod-admin-full luci-app-firewall luci-theme-bootstrap \\\n'
+         '\tluci-theme-design \\\n',
          '\tmaofan-data luci-app-maofan luci-theme-maofan maofan-stun \\\n',
          'routers.mk 去 design 加猫饭')
 
-# 3. 99-zx279133-theme: design-v1 -> maofan-v1
+# 3. 99-zx279133-theme: design-v1 -> maofan-v1（两个 subtarget 共用该脚本）
 print("[3] 99-zx279133-theme 默认主题脚本")
-p = 'target/linux/zte/zx279133/base-files/etc/uci-defaults/99-zx279133-theme'
+for cand in ('target/linux/zte/base-files/etc/uci-defaults/99-zx279133-theme',
+             'target/linux/zte/zx279133/base-files/etc/uci-defaults/99-zx279133-theme'):
+    if os.path.exists(os.path.join(ROOT, cand)):
+        p = cand
+        break
+else:
+    p = 'target/linux/zte/base-files/etc/uci-defaults/99-zx279133-theme'
 if os.path.exists(os.path.join(ROOT, p)):
     s = read(p)
     if 'maofan-v1' in s:
