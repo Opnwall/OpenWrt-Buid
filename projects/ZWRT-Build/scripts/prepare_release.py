@@ -22,6 +22,8 @@ def prepare(source, destination):
     names = set()
     for device in DEVICES:
         folder = source / ('firmware-' + device)
+        if not (folder / f'source-{device}.txt').is_file():
+            raise ValueError(f'Missing source revision: {device}')
         manifest = folder / 'SHA256_MANIFEST.txt'
         if not manifest.is_file() or not list(folder.glob('*squashfs-sysupgrade.bin')):
             raise ValueError(f'Missing completed firmware/manifest: {device}')

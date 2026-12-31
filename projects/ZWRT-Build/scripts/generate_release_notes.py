@@ -161,7 +161,7 @@ def main():
     lines += [
         "---",
         "",
-        "源码：`fxfall/ZWRT@next`；插件：prism（mihomo + sing-box ZXSEC 双核）、easytier 2.7.2（官方内置二进制）、猫饭主题（上游最新 Release）、ZTE NPU 硬件 SQM v5、ZMesh 跨平台组网、CPU 调频、ACME、DDNS、UPnP。",
+        "源码：`fxfall/ZWRT@master`；插件：prism（mihomo + sing-box ZXSEC 双核）、easytier 2.7.2（官方内置二进制）、猫饭主题（上游最新 Release）、ZTE NPU 硬件 SQM v5、ZMesh 跨平台组网、CPU 调频、ACME、DDNS、UPnP。",
         "默认主题为猫饭原版（保留原生 Bootstrap 可切换），LAN 地址 `192.168.1.1`，root 初始密码为空。",
         "",
         "> 仅保留最近 3 次编译成果。",

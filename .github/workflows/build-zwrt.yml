@@ -11,7 +11,7 @@ on:
         description: "编译成功后发布到 GitHub Release"
         type: boolean
         default: true
-  # 每天 00:00（北京时间）自动同步 fxfall/ZWRT@next 并编译 6 台
+  # 每天 00:00（北京时间）自动同步 fxfall/ZWRT@master 并编译 6 台
   # GitHub Actions cron 使用 UTC，北京时间 00:00 = UTC 前一日 16:00
   schedule:
     - cron: '0 16 * * *'
@@ -31,7 +31,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  upstream:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.pin.outputs.sha }}
+    steps:
+      - name: Resolve fxfall/ZWRT master once for all devices
+        id: pin
+        shell: bash
+        run: |
+          SHA=$(git ls-remote --exit-code https://github.com/fxfall/ZWRT.git refs/heads/master | cut -f1)
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Invalid ZWRT master revision"; exit 1; }
+          echo "fxfall/ZWRT master pinned to $SHA"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: upstream
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     env:
@@ -72,15 +90,22 @@ jobs:
         timeout-minutes: 35
         run: bash scripts/install_build_dependencies.sh
 
-      - name: Clone fxfall/ZWRT (next)
-        id: zwrt
+      - name: Checkout pinned ZWRT source
+        uses: actions/checkout@v4
+        with:
+          repository: fxfall/ZWRT
+          ref: ${{ needs.upstream.outputs.sha }}
+          path: zwrt
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify pinned ZWRT revision
+        env:
+          EXPECTED_SHA: ${{ needs.upstream.outputs.sha }}
         run: |
-          git clone --depth=1 -b next https://github.com/fxfall/ZWRT.git zwrt
-          SHA=$(git -C zwrt rev-parse --short HEAD)
-          DATE=$(TZ='Asia/Shanghai' date +'%Y%m%d')
-          echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
-          echo "date=${DATE}" >> "$GITHUB_OUTPUT"
-          echo "tag=zwrt-${DATE}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+          actual=$(git -C zwrt rev-parse HEAD)
+          echo "ZWRT revision $actual"
+          [[ "$actual" == "$EXPECTED_SHA" ]] || { echo "::error::Unexpected ZWRT checkout"; exit 1; }
 
       - name: Download latest MaoFan release
         env:
@@ -111,7 +136,7 @@ jobs:
         if: matrix.device == 'zte_hx5_fm1pro'
         run: install -Dm755 patches/hx5/99-zz-hx5-roaming zwrt/target/linux/zte/base-files/etc/uci-defaults/99-zz-hx5-roaming
 
-      # 必须在 git clone 之后恢复缓存，否则非空 zwrt/ 目录会导致 git clone 失败
+      # 检出源码后再恢复缓存，避免检出时清空缓存
       # 每台设备独立 ccache 缓存，避免 matrix 并行时互相覆盖
       - name: Restore ccache & dl cache
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.enable_ccache }}
@@ -281,7 +306,7 @@ jobs:
           retention-days: 30
 
   release:
-    needs: build
+    needs: [upstream, build]
     runs-on: ubuntu-24.04
     # Scheduled builds always publish after all six devices succeed.
     # The manual publish_release input applies only to that individual run.
@@ -302,11 +327,17 @@ jobs:
 
       - name: Get source SHA and date
         id: meta
+        env:
+          SHA: ${{ needs.upstream.outputs.sha }}
         run: |
-          SHA=$(sort -u release-final/source-*.txt)
-          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo 'ZWRT source revisions differ across devices'; exit 1; }
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          for source in release-final/source-*.txt; do
+            [[ -f "$source" && "$(cat "$source")" == "$SHA" ]] || {
+              echo "::error::Unexpected ZWRT revision in $source"
+              exit 1
+            }
+          done
           DATE=$(TZ='Asia/Shanghai' date +'%Y%m%d')
-          [ -z "$SHA" ] && SHA=unknown
           echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
           echo "date=${DATE}" >> "$GITHUB_OUTPUT"
           echo "tag=zwrt-${DATE}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
